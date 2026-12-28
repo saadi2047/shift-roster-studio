@@ -1,8 +1,10 @@
+<p align="center"><img src="shift-roster-icon.png" width="128" alt="Shift Roster Studio icon"></p>
+
 # Shift Roster Studio
 
 **A desktop app for planning team shift rosters.** It creates Morning, Second and Night shift rosters for several teams and keeps track of leaves, comp-offs, bank holidays and week-offs. Rules you can switch on or off decide how each roster is made.
 
-Runs on **Windows** and **Ubuntu**. It works fully offline and keeps all data on your own computer.
+Runs on **Windows**, **Ubuntu** and **Android**. It works fully offline and keeps all data on your own computer.
 
 > Developed by **DevSecOps Team**
 
@@ -16,6 +18,7 @@ Runs on **Windows** and **Ubuntu**. It works fully offline and keeps all data on
 - [Download & install](#download--install)
   - [Windows](#windows)
   - [Ubuntu / Debian](#ubuntu--debian)
+  - [Android](#android)
 - [Quick start](#quick-start)
 - [Where your data is stored](#where-your-data-is-stored)
 - [Backup & restore](#backup--restore)
@@ -58,6 +61,7 @@ Runs on **Windows** and **Ubuntu**. It works fully offline and keeps all data on
 - Modern UI with **Comfort / Compact** density
 - Collapsible left menu (☰ or the **M** key) to see the whole roster
 - Responsive layout; the side panel moves below the roster on narrow screens
+- **Android app** with a phone layout: bottom navigation, team chips, a **Today** card (who is on Morning / Second / Night / General and who is off), a bottom-sheet cell editor, and **Share** to WhatsApp, Gmail or Teams
 
 ---
 
@@ -104,6 +108,7 @@ Get the latest files from the **[Releases](../../releases)** page.
 | Windows 10/11 (64-bit) | `ShiftRosterStudio-Setup-1.0.6.exe` | Installer (recommended) |
 | Windows 10/11 (64-bit) | `ShiftRosterStudio-Portable-1.0.6.zip` | No install, just extract and run |
 | Ubuntu / Debian | `shift-roster-studio_1.0.6_all.deb` | Needs Python 3.8+ |
+| Android 7.0+ | `ShiftRosterStudio-1.0.6.apk` | Phone and tablet |
 
 ### Windows
 
@@ -148,6 +153,22 @@ Your data is kept.
 
 > If `apt` says *"Unsupported file … given on commandline"*, you are not in the folder that holds the `.deb`. Run `cd` into that folder first, and keep the `./` in front of the file name.
 
+### Android
+
+1. Copy `ShiftRosterStudio-1.0.6.apk` to the phone, or download it there.
+2. Open it. If Android asks, allow **Install unknown apps** for the app you opened it from (Files, Chrome, WhatsApp…).
+3. If **Play Protect** warns about an unknown app, tap **More details → Install anyway**. The app is not from the Play Store.
+4. Open **Shift Roster** from the app drawer.
+
+On the phone:
+- The bottom bar has **Roster · Members · Leaves · Rules · More**.
+- Tap a roster cell to change it.
+- **HD image** and **Excel** let you **Share** the file (WhatsApp, Gmail…) or **Save to phone**. Saved files go to `Downloads/Shift Roster Studio`.
+- **More** has **Back up data**, **Restore from backup** and **About**.
+- Light and dark mode follow the phone's setting.
+
+To uninstall, long-press the icon and choose **Uninstall**. On Android, uninstalling **deletes the data**, so make a backup first (**More → Back up data**).
+
 ---
 
 ## Quick start
@@ -172,6 +193,7 @@ All data stays on your computer. Nothing is sent to the internet.
 |----------|-----------|---------------|
 | Windows | `%APPDATA%\Shift Roster Studio\data.json` | `%APPDATA%\Shift Roster Studio\backups\` |
 | Ubuntu | `~/.local/share/shift-roster-studio/data.json` | `~/.local/share/shift-roster-studio/backups/` |
+| Android | Private app storage (`data.json`) | Private app storage (`backups/`) |
 
 A copy is saved automatically each day, and the last **30 days** are kept.
 
@@ -182,7 +204,9 @@ A copy is saved automatically each day, and the last **30 days** are kept.
 - **Windows:** use **File → Back up data…**, **File → Restore from backup…** or **File → Open data folder**.
 - **Both platforms:** use **Back up data** / **Restore** in the app sidebar.
 
-A backup is one `.json` file. Restoring it on another PC moves all your teams, members, leaves and rosters there. Before each restore, the current data is saved as `before-restore-*.json`.
+- **Android:** use **More → Back up data / Restore from backup**.
+
+A backup is one `.json` file. It works across all three platforms, so you can move data from Windows to a phone and back. Restoring it on another PC moves all your teams, members, leaves and rosters there. Before each restore, the current data is saved as `before-restore-*.json`.
 
 ---
 
@@ -233,6 +257,23 @@ npm install
 npx electron .
 ```
 
+### Android app (no Gradle needed)
+
+Requirements on Ubuntu:
+
+```bash
+sudo apt install aapt dalvik-exchange zipalign apksigner android-sdk-platform-23 openjdk-21-jdk-headless
+```
+
+Then:
+
+```bash
+cd android
+./build_apk.sh 1.0.6      # → build/ShiftRosterStudio-1.0.6.apk
+```
+
+The first build creates a signing key in `android/keystore/release.jks`. **Keep this key safe and never commit it.** Updates must be signed with the same key, otherwise Android refuses to install them over the old version. Set `KS_PASS` to use your own key password.
+
 ### Ubuntu package
 
 Requirements: `dpkg-deb`.
@@ -268,6 +309,13 @@ python3 src/server.py     # then open http://127.0.0.1:47615
 │   ├── installer.nsi       # NSIS installer script
 │   ├── seticon.mjs         # Sets the exe icon & version info
 │   └── build/icon.ico
+├── android/                # Android app (WebView shell)
+│   ├── AndroidManifest.xml
+│   ├── src/in/devsecops/shiftroster/   # MainActivity, ShareProvider
+│   ├── res/                # Adaptive app icon, theme
+│   ├── www/                # App UI + mobile.css, mobile.js, Android local.js
+│   ├── icon/make_icon.py   # Draws the app icon
+│   └── build_apk.sh
 ├── ubuntu/                 # Debian package
 │   ├── src/server.py       # Local data service (Python stdlib)
 │   ├── src/shift-roster-studio          # Launcher
@@ -275,7 +323,8 @@ python3 src/server.py     # then open http://127.0.0.1:47615
 │   ├── debian/             # control, postinst, prerm
 │   └── build_deb.sh
 ├── seed.json               # Starting data loaded on first run
-└── README.md
+├── README.md
+└── shift-roster-icon.png
 ```
 
 ### Local API
@@ -297,6 +346,7 @@ The UI talks to a small local service on `127.0.0.1:47615`:
 - **Roster engine:** per-person dynamic programming, coordinate descent, simulated annealing and cell-level refinement, run in parallel Web Workers
 - **Windows:** Electron 33, NSIS installer
 - **Ubuntu:** Python 3 standard library server, `.deb` package
+- **Android:** native Java WebView shell (no frameworks), adaptive icon, Android 7.0+
 - **Excel export:** xlsx-js-style
 - **Fonts:** Inter, Space Grotesk (SIL Open Font License)
 
@@ -313,8 +363,11 @@ Some combinations can't all be met at once, for example 8 week-offs each with on
 **Generation takes a few seconds.**
 This is normal. The solver tries many combinations, for up to about 24 seconds on a full month.
 
-**I want the same data on a new PC.**
-Make a **backup** on the old PC, then **Restore** it on the new one.
+**I want the same data on a new PC or phone.**
+Make a **backup** on the old device, then **Restore** it on the new one.
+
+**Android says "App not installed" when updating.**
+The new APK was signed with a different key. Back up your data, uninstall the old app, install the new one, then restore.
 
 ---
 
