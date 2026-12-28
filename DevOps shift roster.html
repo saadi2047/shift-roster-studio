@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DevOps shift roster</title>
+<meta name="claude:search" content="A shift roster planner for a small operations team. Keep the team list, leaves, comp-offs and bank holidays, then generate a month's Morning, Second and Night rota with week-offs in blocks, check it against the rules, edit any cell, and export it as an HD image or Excel file. Looks like a colour-coded spreadsheet roster with a yellow title band.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121316);--ink:light-dark(#15151a,#ececf0);--mute:light-dark(#5c5c68,#a3a3ae);--line:light-dark(#d9d9e0,#33343b);--panel:light-dark(#f5f4fa,#1b1c21);--acc:light-dark(#4b2c91,#b7a3ea);--acc-ink:light-dark(#fff,#15151a);--band:#ffe14d;--head:#b4a7d6;--bad:light-dark(#c0261c,#ff7b70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg)}
+button.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+input,select{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.scroll{overflow-x:auto}
+h2{font-size:22px;margin:0 0 12px;line-height:1.2}
+.muted{color:var(--mute);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#15151a;padding-top:18px}
+header .top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+header h1{font-size:clamp(26px,4vw,40px);line-height:1.05;margin:0;font-weight:700;letter-spacing:-.01em}
+.month{display:flex;align-items:center;gap:6px}
+.month button{background:#fff8;border-color:#0002;color:#15151a;min-width:44px;padding:0}
+.month strong{font-size:20px;min-width:140px;text-align:center}
+nav{display:flex;gap:4px;margin-top:14px;overflow-x:auto}
+nav a{flex:none;padding:12px 16px;color:#15151a;text-decoration:none;font-weight:600;border-radius:8px 8px 0 0}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+#status{font-size:14px;color:#15151acc}
+</style>
+<header class="band">
+  <div class="top">
+    <h1>DevOps shift roster</h1>
+    <div class="month">
+      <button id="prevM" aria-label="Previous month">‹</button>
+      <strong id="mLabel">…</strong>
+      <button id="nextM" aria-label="Next month">›</button>
+    </div>
+  </div>
+  <div id="status">Connecting to saved data…</div>
+  <nav aria-label="Sections">
+    <a href="#roster" data-v="roster">Roster</a>
+    <a href="#team" data-v="team">Team</a>
+    <a href="#leaves" data-v="leaves">Leaves &amp; holidays</a>
+    <a href="#rules" data-v="rules">Rules</a>
+  </nav>
+</header>
+
+<style>
+section.view{display:none;padding-top:20px;padding-bottom:48px}
+section.view.on{display:block}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.bar .grow{flex:1}
+#prog{height:6px;background:var(--panel);border-radius:3px;overflow:hidden;display:none;margin-bottom:12px}
+#prog i{display:block;height:100%;width:0;background:var(--acc)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;align-items:start}
+@media(max-width:1180px){.layout{grid-template-columns:minmax(0,1fr)}.side{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}}
+.gridwrap{overflow:auto;max-height:78vh;border:1px solid var(--line);border-radius:10px}
+table.r{border-collapse:separate;border-spacing:0;font-size:14px;width:100%}
+table.r th,table.r td{border-right:1px solid #0003;border-bottom:1px solid #0003;padding:0;text-align:center;white-space:nowrap}
+table.r thead th{position:sticky;top:0;z-index:2;background:var(--head);color:#15151a;padding:8px 6px;font-weight:700}
+table.r .dcol{position:sticky;left:0;z-index:1;background:var(--bg);padding:6px 8px;text-align:left;min-width:92px}
+table.r thead .dcol{z-index:3;background:var(--head)}
+table.r td.dcol .wk{font-weight:700;color:#c00000}
+:root[data-theme=dark] table.r td.dcol .wk{color:#ff8a80}
+table.r td.c{min-width:84px;height:34px;cursor:pointer;color:#15151a;position:relative}
+table.r td.c.ro{cursor:default}
+table.r td.c:hover{filter:brightness(.93)}
+table.r td.c.pin::after{content:"";position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:#15151a}
+table.r td.c.err{box-shadow:inset 0 0 0 2px #c0261c}
+table.r td.dcol.err{box-shadow:inset 0 0 0 2px #c0261c}
+.k-M{background:#c6e0b4}.k-S{background:#ddebf7}.k-N{background:#d9d9d9}.k-W{background:#ff1f1f;color:#fff!important}.k-L{background:#d9b3e6}.k-C{background:#f4a261}.k-G{background:#ffeb3b}.k-B{background:#00b050;color:#fff!important}.k-{background:var(--panel)}
+.side{display:grid;gap:16px}
+.card{background:var(--panel);border-radius:10px;padding:16px}
+.card h3{margin:0 0 10px;font-size:17px}
+table.cnt{border-collapse:collapse;width:100%;font-size:14px}
+table.cnt th,table.cnt td{padding:6px 3px;font-size:13px;border-bottom:1px solid var(--line);text-align:center}
+table.cnt th:first-child,table.cnt td:first-child{text-align:left}
+table.cnt input{width:48px;min-height:36px;padding:0 6px;text-align:center}
+.off{color:var(--bad);font-weight:700}
+#checks{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:14px;max-height:340px;overflow:auto}
+#checks li{padding:8px 10px;border-radius:8px;background:var(--bg);border-left:4px solid var(--bad)}
+#checks li.ok{border-left-color:#2e9b4f}
+#checks li.soft{border-left-color:#e0a000}
+.legend{display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
+.legend span{padding:3px 8px;border-radius:5px;color:#15151a}
+.empty{padding:40px 20px;text-align:center;background:var(--panel);border-radius:10px}
+#pop{position:fixed;z-index:20;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px #0004;padding:10px;display:none;width:250px}
+#pop .opts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#pop .opts button{min-height:40px;padding:0 8px;color:#15151a;border:0}
+#pop label{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px}
+#pop .ttl{font-weight:600;margin-bottom:8px;font-size:14px}
+#pop input[type=checkbox]{min-height:0;width:18px;height:18px}
+</style>
+<main>
+<section class="view band" id="v-roster">
+  <div class="bar">
+    <button class="pri" id="gen">Generate roster</button>
+    <button id="clearPins">Clear kept cells</button>
+    <span class="grow"></span>
+    <button id="appBtn" hidden>Install as app</button>
+    <button id="xPng">HD image</button>
+    <button id="xXls">Excel</button>
+  </div>
+  <div id="prog"><i></i></div>
+  <div class="layout">
+    <div>
+      <div id="gridHost"></div>
+      <p class="muted">Click a cell to change it. Cells marked with a dot are kept as they are when you generate again. Leaves and holidays are added on the Leaves &amp; holidays tab.</p>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="side">
+      <div class="card">
+        <h3>Targets and counts</h3>
+        <div class="scroll"><table class="cnt" id="cnt"></table></div>
+        <p class="muted" style="margin:8px 0 0">Leave the Night target empty to share nights out evenly.</p>
+      </div>
+      <div class="card">
+        <h3 id="chkTitle">Rule check</h3>
+        <ul id="checks"></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+form.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:14px}
+form.row label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+ul.list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+ul.list li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;background:var(--panel);border-radius:8px}
+ul.list li .nm{flex:1;font-weight:600}
+ul.list li button{min-height:36px;padding:0 10px;font-size:14px}
+.tag{font-size:13px;padding:2px 8px;border-radius:5px;color:#15151a}
+</style>
+<section class="view band" id="v-team">
+  <div class="two">
+    <div>
+      <h2>Team</h2>
+      <form class="row" id="fMem">
+        <label>Name<input id="memName" required autocomplete="off"></label>
+        <label>Works<select id="memGroup"><option value="shift">Rotating shifts</option><option value="general">General shift</option></select></label>
+        <button class="pri">Add</button>
+      </form>
+      <ul class="list" id="memList"></ul>
+    </div>
+    <div>
+      <h2>How the two groups work</h2>
+      <p><b>Rotating shifts</b> people cover Morning, Second and Night in blocks of 5–6 days, each block followed by two week-offs. The generator plans them.</p>
+      <p><b>General shift</b> people work General on weekdays, take Sundays (and the Saturdays set on the Rules tab) off, and get BH on bank holidays. You can still change any of their days on the roster.</p>
+      <p class="muted">The order here is the column order on the roster and in exports.</p>
+    </div>
+  </div>
+</section>
+
+<section class="view band" id="v-leaves">
+  <div class="two">
+    <div>
+      <h2>Leaves and comp-offs</h2>
+      <form class="row" id="fLeave">
+        <label>Person<select id="lvMem"></select></label>
+        <label>From<input type="date" id="lvFrom" required></label>
+        <label>To<input type="date" id="lvTo" required></label>
+        <label>Type<select id="lvType"><option value="L">Leave</option><option value="C">COFF</option></select></label>
+        <button class="pri">Add</button>
+      </form>
+      <ul class="list" id="lvList"></ul>
+    </div>
+    <div>
+      <h2>Bank holidays</h2>
+      <form class="row" id="fHol">
+        <label>Date<input type="date" id="hDate" required></label>
+        <label>Name<input id="hName" placeholder="Christmas" autocomplete="off"></label>
+        <button class="pri">Add</button>
+      </form>
+      <ul class="list" id="hList"></ul>
+    </div>
+  </div>
+</section>
+
+<style>
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;max-width:1000px}
+.rules label{display:grid;gap:4px;font-size:15px}
+.rules small{color:var(--mute);font-size:13px}
+</style>
+<section class="view band" id="v-rules">
+  <h2>Rules the generator follows</h2>
+  <p class="muted" style="max-width:70ch">These apply to the rotating-shift people. Night is always followed by more Night or by week-off, week-offs come in pairs, and Morning never follows Second the next day. Where the month's leaves make every rule impossible, the generator breaks the fewest and lists them under Rule check.</p>
+  <form class="rules" id="fRules">
+    <label>Week-offs per person per month<input type="number" id="rWo" min="0" max="15"><small>Default target; change it per person on the roster.</small></label>
+    <label>Shortest working block (days)<input type="number" id="rMin" min="1" max="10"></label>
+    <label>Longest working block (days)<input type="number" id="rMax" min="1" max="12"></label>
+    <label>People on Night each day<input type="number" id="rN" min="0" max="5"></label>
+    <label>At least on Morning each day<input type="number" id="rM" min="0" max="5"></label>
+    <label>At least on Second each day<input type="number" id="rS" min="0" max="5"></label>
+    <label>General shift Saturdays off<select id="rSat"><option value="24">2nd and 4th Saturday</option><option value="all">Every Saturday</option><option value="none">None</option></select></label>
+    <div style="align-self:end"><button class="pri">Save rules</button> <span id="rMsg" class="muted"></span></div>
+  </form>
+</section>
+</main>
+
+<div id="pop" role="dialog" aria-label="Change cell">
+  <div class="ttl" id="popT"></div>
+  <div class="opts" id="popO"></div>
+  <label><input type="checkbox" id="popK" checked> Keep when generating again</label>
+</div>
+
+<div id="imgDlg" style="display:none;position:fixed;inset:0;z-index:30;background:#000c;padding:16px;overflow:auto">
+  <div style="max-width:1200px;margin:auto;background:var(--bg);border-radius:10px;padding:12px">
+    <div class="bar"><b class="grow">Press and hold (or right-click) the image to save it</b><button id="imgClose">Close</button></div>
+    <img id="imgOut" alt="Roster image" style="width:100%">
+  </div>
+</div>
+
+<script id="engine">
+/* Shared roster engine: used by the page and by the generator worker. */
+var WORK={M:1,S:1,N:1,G:1};
+function evaluate(ctx,st,msgs){
+  var D=ctx.D,P=ctx.P,R=ctx.R,cost=0;
+  function add(w,t,p,d){cost+=w;if(msgs)msgs.push({w:w,t:t,p:p,d:d});}
+  for(var d=0;d<(R.noCov?0:D);d++){
+    var m=0,s=0,n=0;
+    for(var i=0;i<P.length;i++){var c=st[i][d];if(c==='M')m++;else if(c==='S')s++;else if(c==='N')n++;}
+    if(n!==R.nights)add(1000*Math.abs(n-R.nights),n+' on Night (need '+R.nights+')',-1,d);
+    if(m<R.morning)add(1000*(R.morning-m),'Morning not covered',-1,d);
+    if(s<R.second)add(1000*(R.second-s),'Second not covered',-1,d);
+  }
+  for(var i=0;i<P.length;i++){
+    var p=P[i],row=st[i],h=p.hist,H=h.length,ext=h.concat(row),E=ext.length;
+    var wo=0,nn=0,mm=0,ss=0;
+    for(var d=0;d<D;d++){var c=row[d];if(c==='W')wo++;else if(c==='N')nn++;else if(c==='M')mm++;else if(c==='S')ss++;}
+    if(p.woT!=null&&wo!==p.woT)add(900*Math.abs(wo-p.woT),wo+' week-offs (target '+p.woT+')',i,-1);
+    if(p.nT!=null){if(nn!==p.nT)add(500*Math.abs(nn-p.nT),nn+' nights (target '+p.nT+')',i,-1);}
+    else add(Math.round(80*Math.abs(nn-p.nShare)),null,i,-1);
+    add(3*Math.abs(mm-ss),null,i,-1);
+    for(var k=Math.max(H-1,0);k<E-1;k++){
+      var a=ext[k],b=ext[k+1],dd=k+1-H;
+      if(a==='N'&&(b==='M'||b==='S'||b==='G'))add(1000,'Day shift right after Night',i,dd);
+      if(a==='S'&&(b==='M'||b==='G'))add(400,'Morning right after Second',i,dd);
+      if(WORK[a]&&WORK[b]&&a!==b)add(150,'Shift changes inside a block',i,dd);
+    }
+    for(var k=H;k<E;k++){
+      if(ext[k]!=='W')continue;
+      var pw=k>0&&ext[k-1]==='W',nw=k+1<E?ext[k+1]==='W':null;
+      if(!pw&&nw===false)add(700,'Single week-off (split off)',i,k-H);
+      if(!pw&&nw===null)add(30,null,i,k-H);
+      if(k>=2&&ext[k-1]==='W'&&ext[k-2]==='W')add(700,'Three week-offs in a row',i,k-H);
+    }
+    for(var k=Math.max(H-1,0);k+3<E;k++){
+      if(k+3<H)continue;
+      if(ext[k]==='N'&&ext[k+1]==='W'&&ext[k+2]==='W'&&ext[k+3]==='N')add(400,'Night block again right after its week-off',i,k+3-H);
+    }
+    var k=0;
+    while(k<E){
+      if(!WORK[ext[k]]){k++;continue;}
+      var a=k;while(k<E&&WORK[ext[k]])k++;var b=k-1,len=b-a+1;
+      if(b<H)continue;
+      if(len>R.maxB)add(600*(len-R.maxB),len+' working days in a row',i,b-H);
+      if(a>0&&b<E-1&&len<R.minB)add(250*(R.minB-len),'Only '+len+' working day'+(len>1?'s':'')+' between offs',i,Math.max(a-H,0));
+    }
+  }
+  return cost;
+}
+var CI={M:0,S:1,N:2,G:3,W:4,L:5,C:6},CODES=['M','S','N','G','W','L','C'];
+function dpBest(p,fx,D,R,price,lam,noise){
+  var WOM=(p.woT==null?D:p.woT)+4,NT=p.nT!=null?p.nT:p.nShare,NM=Math.min(D,Math.ceil(NT)+4)+1,h=p.hist,RM=R.maxB+2;
+  var c0=-1,r0=0,k0=0,w0=0,l0=-1;
+  for(var q=0;q<h.length;q++){var c=CI[h[q]];if(c===undefined)continue;
+    if(c<4){r0=c0>=0&&c0<4?r0+1:1;k0=c0>=0&&c0<4?k0:(c0>=0?1:0);w0=0;l0=c;}
+    else if(c===4){w0=c0===4?Math.min(3,w0+1):1;if(c0>=0&&c0<4)l0=c0;}
+    else{w0=0;l0=-1;}
+    c0=c;}
+  r0=Math.min(r0,RM-1);
+  /* key = ((((((c+1)*RM+r)*2+k)*4+w)*5+(l+1))*WOM+wo)*NM+n */
+  function enc(c,r,k,w,l,wo,n){return ((((((c+1)*RM+r)*2+k)*4+w)*5+(l+1))*WOM+wo)*NM+n;}
+  var keys=[enc(c0,r0,k0,w0,l0,0,0)],costs=[0],layers=[],BEAM=opt_beam;
+  for(var d=0;d<D;d++){
+    var opts=fx[d]?[CI[fx[d]]]:[0,1,2,4],map=new Map(),nk=[],nc=[],nb=[],nx=[];
+    for(var si=0;si<keys.length;si++){
+      var K=keys[si],base=costs[si],t=K;
+      var n0=t%NM;t=(t-n0)/NM;var wo=t%WOM;t=(t-wo)/WOM;var l=t%5-1;t=(t-l-1)/5;var w=t%4;t=(t-w)/4;var k=t%2;t=(t-k)/2;var r=t%RM;var a=(t-r)/RM-1;
+      var aw=a>=0&&a<4;
+      for(var oi=0;oi<opts.length;oi++){
+        var x=opts[oi],cost=base,xw=x<4,tr=0,tk=0,tw=0,tl=l,two=wo,tn=x===2?Math.min(NM-1,n0+1):n0;
+        if(a===2&&(x===0||x===1||x===3))cost+=1000;
+        if(a===1&&(x===0||x===3))cost+=400;
+        if(aw&&xw&&a!==x)cost+=150;
+        if(a===4&&w===1&&x!==4)cost+=700;
+        if(xw){
+          tr=aw?Math.min(r+1,RM-1):1;tk=aw?k:(a>=0?1:0);
+          if((aw?r+1:1)>R.maxB)cost+=600;
+          if(a===4&&w===2&&l===2&&x===2)cost+=400;
+          tl=x;
+          if(x<3)cost+=price[d][x]+(noise?noise[d][x]:0);
+          if(x===2)cost+=lam;
+        }else{
+          if(aw&&k&&r<R.minB)cost+=250*(R.minB-r);
+          if(x===4){tw=a===4?Math.min(3,w+1):1;if(a===4&&w>=2)cost+=700;two=Math.min(WOM-1,wo+1);tl=aw?a:l;}
+          else{tw=0;tl=-1;}
+        }
+        var kk=enc(x,tr,tk,tw,tl,two,tn),ix=map.get(kk);
+        if(ix===undefined){map.set(kk,nk.length);nk.push(kk);nc.push(cost);nb.push(si);nx.push(x);}
+        else if(cost<nc[ix]){nc[ix]=cost;nb[ix]=si;nx[ix]=x;}
+      }
+    }
+    if(nk.length>BEAM){
+      var ord=nk.map(function(_,i){return i;}).sort(function(i,j){return nc[i]-nc[j];}).slice(0,BEAM);
+      nk=ord.map(function(i){return nk[i];});var c2=ord.map(function(i){return nc[i];}),b2=ord.map(function(i){return nb[i];}),x2=ord.map(function(i){return nx[i];});nc=c2;nb=b2;nx=x2;
+    }
+    layers.push({b:nb,x:nx});keys=nk;costs=nc;
+  }
+  var bi=-1,bc=Infinity;
+  for(var si=0;si<keys.length;si++){
+    var t=keys[si],c=costs[si],n0=t%NM;t=(t-n0)/NM;var wo=t%WOM;t=(t-wo)/WOM;var l=t%5;t=(t-l)/5;var w=t%4;t=(t-w)/4;t=(t-t%2)/2;var a=(t-t%RM)/RM-1;
+    if(p.woT!=null)c+=900*Math.abs(wo-p.woT);
+    c+=p.nT!=null?500*Math.abs(n0-p.nT):Math.round(80*Math.abs(n0-p.nShare));
+    if(a===4&&w===1)c+=30;
+    if(c<bc){bc=c;bi=si;}
+  }
+  var out=[];for(var d=D-1;d>=0;d--){out.push(CODES[layers[d].x[bi]]);bi=layers[d].b[bi];}
+  return out.reverse();
+}
+var opt_beam=1e9;
+function solve(ctx,fixed,opt,report){
+  var D=ctx.D,P=ctx.P,n=P.length,R=ctx.R,RS=opt.restarts||8,KICK=opt.kicks||6;
+  var best=null,bestC=Infinity,T0=Date.now(),MS=opt.ms||12000,pool=P.map(function(){return {};});
+  function covPrice(st,i){
+    var pr=[];
+    for(var d=0;d<D;d++){
+      var o=[0,0,0];for(var j=0;j<n;j++){if(j===i||!st[j])continue;var c=CI[st[j][d]];if(c<3)o[c]++;}
+      function f(m,s,nn){return 1000*Math.abs(nn-R.nights)+1000*Math.max(0,R.morning-m)+1000*Math.max(0,R.second-s);}
+      var base=f(o[0],o[1],o[2]);
+      pr.push([f(o[0]+1,o[1],o[2])-base,f(o[0],o[1]+1,o[2])-base,f(o[0],o[1],o[2]+1)-base]);
+      var off=f(o[0],o[1],o[2]);pr[d].off=off;
+    }
+    return pr;
+  }
+  function respond(st,i,noiseAmp){
+    var pr=covPrice(st,i),bestS=null,bestV=Infinity,base=P[i].nT!=null?P[i].nT:P[i].nShare;
+    var lams=noiseAmp?[0,0,0]:[0];
+    for(var q=0;q<lams.length;q++){
+      var noise=null;
+      if(noiseAmp){noise=[];for(var d=0;d<D;d++)noise.push([Math.random()*noiseAmp,Math.random()*noiseAmp,Math.random()*noiseAmp]);}
+      var sq=dpBest(P[i],fixed[i],D,R,pr,lams[q],noise);pool[i][sq.join('')]=sq;
+      var old=st[i];st[i]=sq;var v=evaluate(ctx,st.map(function(r){return r||Array(D).fill('W');}));st[i]=old;
+      if(v<bestV){bestV=v;bestS=sq;}
+    }
+    return {s:bestS,v:bestV};
+  }
+  function descend(st){
+    var cur=evaluate(ctx,st),improved=true,rounds=0;
+    while(improved&&rounds<15){
+      improved=false;rounds++;
+      var ord=P.map(function(_,i){return i;}).sort(function(){return Math.random()-.5;});
+      for(var k=0;k<ord.length;k++){
+        var i=ord[k],r=respond(st,i,0);
+        if(r.v<cur-1e-9){st[i]=r.s;cur=r.v;improved=true;}
+      }
+    }
+    return cur;
+  }
+  for(var r=0;r<1000&&(r<2||Date.now()-T0<MS*.5);r++){
+    var st=P.map(function(){return null;});
+    var ord=P.map(function(_,i){return i;}).sort(function(){return Math.random()-.5;});
+    for(var k=0;k<ord.length;k++)st[ord[k]]=respond(st,ord[k],80).s;
+    var cur=descend(st);
+    if(cur<bestC){bestC=cur;best=st.map(function(x){return x.slice();});}
+    if(report)report(Math.min(.85,(Date.now()-T0)/MS),bestC);
+    for(var kk=0;kk<KICK&&Date.now()-T0<MS*.5;kk++){
+      var trial=st.map(function(x){return x.slice();}),i=Math.floor(Math.random()*n);
+      trial[i]=respond(trial,i,400).s;
+      if(Math.random()<.5){var j=(i+1+Math.floor(Math.random()*(n-1)))%n;if(n>1)trial[j]=respond(trial,j,400).s;}
+      var tc=descend(trial);
+      if(tc<=cur){st=trial;cur=tc;}
+      if(cur<bestC){bestC=cur;best=st.map(function(x){return x.slice();});}
+      if(report)report(Math.min(.85,(Date.now()-T0)/MS),bestC);
+    }
+  }
+  /* combine: annealing over the schedules found for each person */
+  var L=pool.map(function(o){return Object.keys(o).map(function(k){return o[k];});});
+  var st=best.map(function(x){return x.slice();}),cur=bestC,t1=Date.now(),span=MS*.3,it=0;
+  while(true){
+    if((it&1023)===0){var el=Date.now()-t1;if(el>span)break;if(report)report(.5+.3*el/span,bestC);}
+    var fr=Math.min(1,(Date.now()-t1)/span),T=800*Math.pow(1/800,fr),i=Math.floor(Math.random()*n),old=st[i];
+    st[i]=L[i][Math.floor(Math.random()*L[i].length)];
+    var nc=evaluate(ctx,st);
+    if(nc<=cur||Math.random()<Math.exp((cur-nc)/T)){cur=nc;if(cur<bestC){bestC=cur;best=st.map(function(x){return x.slice();});}}else st[i]=old;
+    it++;
+  }
+  /* short annealing touch-up on single cells and same-day swaps */
+  var st=best.map(function(x){return x.slice();}),cur=bestC,codes=['M','S','N','W'],F=opt.refine||150000;
+  for(var it=0;it<F;it++){
+    var T=opt.t0*Math.pow(.5/opt.t0,it/F),undo=[],d=Math.floor(Math.random()*D);
+    if(Math.random()<.5){var i=Math.floor(Math.random()*n);if(fixed[i][d])continue;undo.push([i,d,st[i][d]]);st[i][d]=codes[Math.floor(Math.random()*4)];}
+    else{var a=Math.floor(Math.random()*n),b=Math.floor(Math.random()*n);if(a===b)continue;var e2=Math.min(D,d+1+Math.floor(Math.random()*6));for(var e=d;e<e2;e++){if(fixed[a][e]||fixed[b][e])break;undo.push([a,e,st[a][e]],[b,e,st[b][e]]);var t=st[a][e];st[a][e]=st[b][e];st[b][e]=t;}}
+    if(!undo.length)continue;
+    var nc=evaluate(ctx,st);
+    if(nc<=cur||Math.random()<Math.exp((cur-nc)/T)){cur=nc;if(cur<bestC){bestC=cur;best=st.map(function(x){return x.slice();});}}
+    else for(var u=undo.length-1;u>=0;u--)st[undo[u][0]][undo[u][1]]=undo[u][2];
+    if(it%10000===0&&report)report(.8+.2*it/F,bestC);
+  }
+  if(report)report(1,bestC);
+  return {cells:best,cost:bestC};
+}
+if(typeof window==='undefined'){
+  self.onmessage=function(e){var q=e.data;var r=solve(q.ctx,q.fixed,q.opt,function(p,c){self.postMessage({type:'p',p:p,c:c});});self.postMessage({type:'done',cells:r.cells,cost:r.cost});};
+}
+</script>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LAB={M:'Morning',S:'Second',N:'Night',W:'WO',L:'Leave',C:'COFF',G:'General',B:'BH'};
+const FILL={M:'C6E0B4',S:'DDEBF7',N:'D9D9D9',W:'FF1F1F',L:'D9B3E6',C:'F4A261',G:'FFEB3B',B:'00B050'};
+const WHITE={W:1,B:1};
+const DEF_RULES={wo:8,minB:5,maxB:6,nights:1,morning:1,second:1,sat:'24'};
+const pad=n=>String(n).padStart(2,'0');
+const ymd=(y,m,d)=>y+'-'+pad(m)+'-'+pad(d);
+const today=new Date();
+let Y=today.getFullYear(),Mo=today.getMonth()+1;
+
+let db=null,canWrite=true;
+let members=[],holidays=[],leaves=[],rules={...DEF_RULES};
+let monthDoc=null,prevDoc=null,monthLoaded=false;
+let local=null; // working copy {cells,pins,targets}
+let unsubMonth=null,unsubPrev=null;
+let msgs=[];
+
+const mkey=(y,m)=>y+'-'+pad(m);
+const dim=(y,m)=>new Date(y,m,0).getDate();
+function prevYM(y,m){return m===1?[y-1,12]:[y,m-1];}
+function nextYM(y,m){return m===12?[y+1,1]:[y,m+1];}
+const sorted=()=>members.filter(x=>x.active!==false).sort((a,b)=>(a.order??0)-(b.order??0)||a.name.localeCompare(b.name));
+const shiftM=()=>sorted().filter(x=>x.group!=='general');
+const genM=()=>sorted().filter(x=>x.group==='general');
+const cols=()=>[...shiftM(),...genM()];
+
+function status(t){$('status').textContent=t;}
+
+/* ---------- month model ---------- */
+function holidayMap(y,m){const o={};for(const h of holidays){if(h.date&&h.date.startsWith(mkey(y,m)+'-'))o[+h.date.slice(8)]=h.name||'Holiday';}return o;}
+function leaveMap(y,m){
+  const o={},D=dim(y,m),s=ymd(y,m,1),e=ymd(y,m,D);
+  for(const l of leaves){
+    if(!l.member||!l.from||!l.to||l.to<s||l.from>e)continue;
+    for(let d=1;d<=D;d++){const k=ymd(y,m,d);if(k>=l.from&&k<=l.to)(o[l.member]??={})[d]=l.type==='C'?'C':'L';}
+  }
+  return o;
+}
+function autoGeneral(y,m,d,hol){
+  const dow=new Date(y,m-1,d).getDay();
+  if(dow===0)return 'W';
+  if(dow===6){const nth=Math.ceil(d/7);if(rules.sat==='all'||(rules.sat==='24'&&(nth===2||nth===4)))return 'W';}
+  if(hol[d])return 'B';
+  return 'G';
+}
+function cellValue(mem,d,lv,hol){
+  if(lv[mem.id]?.[d])return lv[mem.id][d];
+  const v=local?.cells?.[mem.id]?.[d-1];
+  if(v)return v;
+  if(mem.group==='general')return autoGeneral(Y,Mo,d,hol);
+  return '';
+}
+function freshLocal(){
+  const src=monthDoc||{};
+  return {cells:structuredClone(src.cells||{}),pins:structuredClone(src.pins||{}),targets:structuredClone(src.targets||{})};
+}
+function history(mem){
+  if(!prevDoc?.cells?.[mem.id])return [];
+  const [py,pm]=prevYM(Y,Mo),PD=dim(py,pm);
+  const lv=leaveMap(py,pm),arr=[];
+  for(let d=Math.max(1,PD-6);d<=PD;d++){
+    let c=lv[mem.id]?.[d]||prevDoc.cells[mem.id][d-1]||'';
+    if(c==='B')c='L';
+    arr.push(c);
+  }
+  let k=arr.length;while(k>0&&arr[k-1])k--; // keep only the unbroken tail
+  return arr.slice(k);
+}
+function buildCtx(){
+  const D=dim(Y,Mo),S=shiftM(),lv=leaveMap(Y,Mo);
+  const tg=id=>local.targets[id]||{};
+  const setN=S.reduce((a,m)=>a+(tg(m.id).n!=null&&tg(m.id).n!==''?+tg(m.id).n:0),0);
+  const unset=S.filter(m=>tg(m.id).n==null||tg(m.id).n==='').length;
+  const share=unset?Math.max(0,(D*rules.nights-setN)/unset):0;
+  const P=S.map(m=>{const t=tg(m.id);return {name:m.name,hist:history(m),woT:t.wo!=null&&t.wo!==''?+t.wo:+rules.wo,nT:t.n!=null&&t.n!==''?+t.n:null,nShare:share};});
+  const st=S.map(m=>{const a=[];for(let d=1;d<=D;d++)a.push(lv[m.id]?.[d]||local.cells[m.id]?.[d-1]||'');return a;});
+  return {ctx:{D,P,R:{nights:+rules.nights,morning:+rules.morning,second:+rules.second,minB:+rules.minB,maxB:+rules.maxB}},st,lv,S};
+}
+
+/* ---------- render roster ---------- */
+function renderLegend(){$('legend').innerHTML=Object.keys(LAB).map(k=>`<span class="k-${k}">${LAB[k]}</span>`).join('');}
+function renderRoster(){
+  const host=$('gridHost');
+  if(!members.length){host.innerHTML=`<div class="empty"><h2>Add your team first</h2><p>Go to the Team tab and add the people who work rotating shifts and the ones on general shift.</p><button class="pri" onclick="location.hash='team'">Open Team</button></div>`;$('cnt').innerHTML='';$('checks').innerHTML='';return;}
+  if(!local)local=freshLocal();
+  const D=dim(Y,Mo),C=cols(),lv=leaveMap(Y,Mo),hol=holidayMap(Y,Mo);
+  const {ctx,st}=buildCtx();
+  const anyShift=st.some(r=>r.some(Boolean));
+  msgs=[];if(anyShift)evaluate(ctx,st.map(r=>r.map(c=>c||'?')),msgs);
+  const S=shiftM(),bad=new Set(),badDay=new Set();
+  for(const x of msgs){if(!x.t)continue;if(x.p<0)badDay.add(x.d);else if(x.d>=0)bad.add(S[x.p].id+':'+x.d);}
+  let h=`<div class="gridwrap"><table class="r"><thead><tr class="cols"><th class="dcol">Date</th>${C.map(m=>`<th>${esc(m.name)}</th>`).join('')}</tr></thead><tbody>`;
+  for(let d=1;d<=D;d++){
+    const dt=new Date(Y,Mo-1,d),dn=dt.toLocaleDateString('en-GB',{weekday:'short'}),wk=dt.getDay()%6===0;
+    h+=`<tr><td class="dcol${badDay.has(d-1)?' err':''}"><span class="${wk?'wk':''}">${dn}</span> ${pad(d)}-${pad(Mo)}${hol[d]?' <span class="muted" title="'+esc(hol[d])+'">BH</span>':''}</td>`;
+    for(const m of C){
+      const v=cellValue(m,d,lv,hol),pin=!lv[m.id]?.[d]&&(local.pins[m.id]||[]).includes(d);
+      h+=`<td class="c k-${v}${pin?' pin':''}${bad.has(m.id+':'+(d-1))?' err':''}${canWrite?'':' ro'}" data-m="${esc(m.id)}" data-d="${d}">${v?LAB[v]:''}</td>`;
+    }
+    h+='</tr>';
+  }
+  h+='</tbody></table></div>';
+  host.innerHTML=h;
+  renderCounts(ctx,st);
+  renderChecks(anyShift);
+}
+function monthName(y,m){return new Date(y,m-1,1).toLocaleDateString('en-GB',{month:'short',year:'numeric'}).replace(' ','-');}
+function renderCounts(ctx,st){
+  const S=shiftM();
+  let h='<thead><tr><th>Person</th><th>M</th><th>S</th><th>N</th><th>N target</th><th>WO</th><th>WO target</th><th>Leave</th></tr></thead><tbody>';
+  S.forEach((m,i)=>{
+    const r=st[i],c=k=>r.filter(x=>x===k).length,p=ctx.P[i];
+    const n=c('N'),w=c('W');
+    h+=`<tr><td>${esc(m.name)}</td><td>${c('M')}</td><td>${c('S')}</td><td class="${p.nT!=null&&n!==p.nT?'off':''}">${n}</td><td><input type="number" min="0" max="31" data-t="n" data-m="${esc(m.id)}" value="${p.nT??''}" aria-label="Night target for ${esc(m.name)}" ${canWrite?'':'disabled'}></td><td class="${w!==p.woT?'off':''}">${w}</td><td><input type="number" min="0" max="31" data-t="wo" data-m="${esc(m.id)}" value="${p.woT}" aria-label="Week-off target for ${esc(m.name)}" ${canWrite?'':'disabled'}></td><td>${c('L')+c('C')}</td></tr>`;
+  });
+  $('cnt').innerHTML=h+'</tbody>';
+  const tn=S.reduce((a,_,i)=>a+(ctx.P[i].nT??0),0),allSet=ctx.P.every(p=>p.nT!=null);
+  if(allSet&&tn!==ctx.D*ctx.R.nights)$('cnt').insertAdjacentHTML('beforeend',`<tbody><tr><td colspan="8" class="off" style="text-align:left">Night targets add up to ${tn}, but the month needs ${ctx.D*ctx.R.nights}.</td></tr></tbody>`);
+}
+function renderChecks(any){
+  const S=shiftM(),list=$('checks');
+  if(!any){$('chkTitle').textContent='Rule check';list.innerHTML='<li class="soft">Nothing planned yet for this month. Set targets, add leaves, then press Generate roster.</li>';return;}
+  const real=msgs.filter(x=>x.t).sort((a,b)=>b.w-a.w||a.d-b.d);
+  $('chkTitle').textContent=real.length?`Rule check: ${real.length} to look at`:'Rule check';
+  if(!real.length){list.innerHTML='<li class="ok">Every rule is met.</li>';return;}
+  list.innerHTML=real.map(x=>{
+    const who=x.p<0?'Team':S[x.p]?.name||'';
+    const when=x.d>=0?` · ${pad(x.d+1)} ${new Date(Y,Mo-1,1).toLocaleDateString('en-GB',{month:'short'})}`:'';
+    return `<li class="${x.w<300?'soft':''}"><b>${esc(who)}</b>${when}: ${esc(x.t)}</li>`;
+  }).join('');
+}
+
+/* ---------- editing ---------- */
+let popAt=null;
+document.addEventListener('click',e=>{
+  const td=e.target.closest('td.c');
+  if(td&&canWrite){openPop(td);return;}
+  if(!e.target.closest('#pop'))closePop();
+});
+function openPop(td){
+  const m=members.find(x=>x.id===td.dataset.m),d=+td.dataset.d,lv=leaveMap(Y,Mo);
+  if(!m)return;
+  if(lv[m.id]?.[d]){status(`${m.name} is on ${LAB[lv[m.id][d]]} that day. Change it on the Leaves & holidays tab.`);return;}
+  popAt={m,d};
+  $('popT').textContent=`${m.name} · ${pad(d)} ${new Date(Y,Mo-1,1).toLocaleDateString('en-GB',{month:'short'})}`;
+  const opts=m.group==='general'?['G','W','L','C','B','M','S','N']:['M','S','N','W','L','C','G'];
+  $('popO').innerHTML=opts.map(k=>`<button class="k-${k}" data-k="${k}">${LAB[k]}</button>`).join('')+(m.group==='general'?'<button data-k="">Automatic</button>':'<button data-k="">Empty</button>');
+  $('popK').checked=m.group!=='general';
+  const r=td.getBoundingClientRect(),p=$('pop');
+  p.style.display='block';
+  const w=p.offsetWidth,hh=p.offsetHeight;
+  p.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left))+'px';
+  p.style.top=(r.bottom+hh+8<innerHeight?r.bottom+4:Math.max(8,r.top-hh-4))+'px';
+  p.querySelector('button').focus();
+}
+function closePop(){$('pop').style.display='none';popAt=null;}
+addEventListener('keydown',e=>{if(e.key==='Escape')closePop();});
+$('popO').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||!popAt)return;
+  const {m,d}=popAt,k=b.dataset.k,D=dim(Y,Mo);
+  const row=local.cells[m.id]||=Array(D).fill('');
+  while(row.length<D)row.push('');
+  row[d-1]=k;
+  let pins=(local.pins[m.id]||=[]).filter(x=>x!==d);
+  if($('popK').checked&&k)pins.push(d);
+  local.pins[m.id]=pins;
+  closePop();renderRoster();save();
+});
+$('gridHost').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('td.c')){e.preventDefault();openPop(e.target);}});
+$('cnt').addEventListener('change',e=>{
+  const i=e.target.closest('input[data-t]');if(!i)return;
+  const t=local.targets[i.dataset.m]||={};
+  t[i.dataset.t]=i.value===''?null:+i.value;
+  renderRoster();save();
+});
+$('clearPins').onclick=()=>{local.pins={};renderRoster();save();status('Kept cells cleared. Generating again will plan every shift cell except leaves.');};
+
+/* ---------- saving ---------- */
+let saving=false,again=false,timer=null;
+function save(){if(!db||!canWrite)return;clearTimeout(timer);timer=setTimeout(flush,500);}
+async function flush(){
+  timer=null;
+  if(saving){again=true;return;}
+  saving=true;status('Saving…');
+  try{
+    await db.doc('months/'+mkey(Y,Mo)).set({cells:local.cells,pins:local.pins,targets:local.targets,updatedAt:Date.now()});
+    status('Saved');
+  }catch(e){
+    if(e?.code==='invalid_argument'){canWrite=false;status('You can view this roster but not change it.');renderRoster();}
+    else status('Could not save: '+(e?.message||e?.code||'error'));
+  }
+  saving=false;if(again){again=false;flush();}
+}
+
+/* ---------- generate ---------- */
+$('gen').onclick=()=>{
+  if(!shiftM().length){status('Add at least one person on rotating shifts first.');return;}
+  if(!local)local=freshLocal();
+  const {ctx,S,lv}=buildCtx(),D=ctx.D;
+  const fixed=S.map(m=>{const a=[];for(let d=1;d<=D;d++){let v=null;if(lv[m.id]?.[d])v=lv[m.id][d];else if((local.pins[m.id]||[]).includes(d))v=local.cells[m.id]?.[d-1]||null;a.push(v);}return a;});
+  const src=$('engine').textContent,url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
+  const W=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1)),prog=Array(W).fill(0),res=[];
+  let ws=[];
+  try{for(let k=0;k<W;k++)ws.push(new Worker(url));}catch(e){status('This browser blocked the generator.');return;}
+  $('gen').disabled=true;$('prog').style.display='block';$('prog').firstElementChild.style.width='0';
+  status('Planning the month… this takes about 15 seconds.');
+  const finish=()=>{
+    ws.forEach(w=>w.terminate());URL.revokeObjectURL(url);
+    $('gen').disabled=false;$('prog').style.display='none';
+    const q=res.filter(r=>r&&r.cells).sort((a,b)=>a.cost-b.cost)[0];
+    if(!q){status('Could not plan this month.');return;}
+    S.forEach((m,i)=>{local.cells[m.id]=q.cells[i].map((c,d)=>lv[m.id]?.[d+1]?'':c);});
+    for(const m of genM()){const row=local.cells[m.id]||[];local.cells[m.id]=Array.from({length:D},(_,d)=>row[d]||'');}
+    renderRoster();save();
+    const n=msgs.filter(x=>x.t).length;
+    status(n?`Roster planned. ${n} rule${n>1?'s':''} could not be met; see Rule check. Generate again to try another plan.`:'Roster planned. Every rule is met.');
+  };
+  ws.forEach((w,k)=>{
+    w.onmessage=ev=>{const q=ev.data;if(q.type==='p'){prog[k]=q.p;$('prog').firstElementChild.style.width=(prog.reduce((a,b)=>a+b,0)/W*100).toFixed(0)+'%';return;}res[k]=q;if(res.filter(Boolean).length===W)finish();};
+    w.onerror=()=>{res[k]={};if(res.filter(Boolean).length===W)finish();};
+    w.postMessage({ctx,fixed,opt:{ms:15000,kicks:5,refine:150000,t0:200}});
+  });
+};
+
+/* ---------- exports ---------- */
+function grid(){
+  const D=dim(Y,Mo),C=cols(),lv=leaveMap(Y,Mo),hol=holidayMap(Y,Mo),rows=[];
+  for(let d=1;d<=D;d++){const dt=new Date(Y,Mo-1,d);rows.push({day:dt.toLocaleDateString('en-GB',{weekday:'short'}),date:`${pad(d)}-${pad(Mo)}-${Y}`,wk:dt.getDay()%6===0,v:C.map(m=>cellValue(m,d,lv,hol))});}
+  return {C,rows,title:monthName(Y,Mo).toUpperCase()+' DevOps Shift Roster'};
+}
+async function offer(filename,data){
+  let dl=null;try{dl=await window.claude?.use?.('downloads');}catch{}
+  if(!dl)return false;
+  try{await dl.save({filename,data});status('Saved '+filename);return true;}
+  catch(e){if(e?.code==='declined'){status('Download cancelled.');return true;}return false;}
+}
+$('xPng').onclick=async()=>{
+  const g=grid(),sc=3,cw=110,dw=70,dtw=104,rh=32,th=44,hh=36;
+  const W=dw+dtw+cw*g.C.length,H=th+hh+rh*g.rows.length;
+  const cv=document.createElement('canvas');cv.width=W*sc;cv.height=H*sc;
+  const x=cv.getContext('2d');x.scale(sc,sc);x.textAlign='center';x.textBaseline='middle';
+  const box=(X,Yy,w,h,f,t,col,b)=>{x.fillStyle=f;x.fillRect(X,Yy,w,h);x.strokeStyle='#000';x.lineWidth=1;x.strokeRect(X+.5,Yy+.5,w,h);if(t){x.fillStyle=col||'#000';x.font=(b?'700 ':'400 ')+'14px Inter, Arial';x.fillText(t,X+w/2,Yy+h/2+1);}};
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  box(0,0,W,th,'#FFFF00');x.fillStyle='#000';x.font='700 20px Inter, Arial';x.fillText(g.title,W/2,th/2+1);
+  box(0,th,dw,hh,'#B4A7D6','Days','#000',1);box(dw,th,dtw,hh,'#B4A7D6','Date','#000',1);
+  g.C.forEach((m,i)=>box(dw+dtw+i*cw,th,cw,hh,'#B4A7D6',m.name,'#000',1));
+  g.rows.forEach((r,j)=>{const Yy=th+hh+j*rh;box(0,Yy,dw,rh,'#fff',r.day,r.wk?'#C00000':'#000',r.wk);box(dw,Yy,dtw,rh,'#fff',r.date);r.v.forEach((v,i)=>box(dw+dtw+i*cw,Yy,cw,rh,v?'#'+FILL[v]:'#fff',v?LAB[v]:'',WHITE[v]?'#fff':'#000'));});
+  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+  const name=monthName(Y,Mo).toUpperCase()+'_DevOps_Shift_Roster_HD.png';
+  if(!(await offer(name,blob))){$('imgOut').src=URL.createObjectURL(blob);$('imgDlg').style.display='block';}
+};
+$('imgClose').onclick=()=>{$('imgDlg').style.display='none';};
+function loadXlsx(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';s.onload=ok;s.onerror=no;document.head.appendChild(s);});}
+$('xXls').onclick=async()=>{
+  status('Preparing Excel…');
+  try{await loadXlsx();}catch{status('Could not load the Excel library.');return;}
+  const g=grid(),X=window.XLSX,ws={},n=g.C.length+2;
+  const bd={top:{style:'thin'},bottom:{style:'thin'},left:{style:'thin'},right:{style:'thin'}};
+  const put=(r,c,v,f,bold,col)=>{ws[X.utils.encode_cell({r,c})]={v,t:'s',s:{font:{name:'Calibri',sz:11,bold:!!bold,color:{rgb:col||'000000'}},fill:f?{patternType:'solid',fgColor:{rgb:f}}:undefined,alignment:{horizontal:'center',vertical:'center'},border:bd}};};
+  put(0,0,g.title,'FFFF00',1);for(let c=1;c<n;c++)put(0,c,'','FFFF00');
+  ['Days','Date',...g.C.map(m=>m.name)].forEach((t,c)=>put(1,c,t,'B4A7D6',1));
+  g.rows.forEach((r,j)=>{put(j+2,0,r.day,null,r.wk,r.wk?'C00000':null);put(j+2,1,r.date);r.v.forEach((v,i)=>put(j+2,i+2,v?LAB[v]:'',v?FILL[v]:null,0,WHITE[v]?'FFFFFF':null));});
+  ws['!ref']=X.utils.encode_range({s:{r:0,c:0},e:{r:g.rows.length+1,c:n-1}});
+  ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:n-1}}];
+  ws['!cols']=[{wch:7},{wch:12},...g.C.map(()=>({wch:12}))];
+  const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,monthName(Y,Mo).toUpperCase()+' Roster');
+  const buf=X.write(wb,{type:'array',bookType:'xlsx'});
+  const name=monthName(Y,Mo).toUpperCase()+'_DevOps_Shift_Roster.xlsx';
+  if(!(await offer(name,new Blob([buf]))))status('Downloads are not available in this view.');
+};
+
+/* ---------- team ---------- */
+function renderTeam(){
+  const L=sorted();
+  $('memList').innerHTML=L.length?L.map((m,i)=>`<li><span class="nm">${esc(m.name)}</span><span class="tag ${m.group==='general'?'k-G':'k-M'}">${m.group==='general'?'General shift':'Rotating shifts'}</span>${canWrite?`<button data-a="up" data-id="${esc(m.id)}" ${i?'':'disabled'} aria-label="Move up">↑</button><button data-a="dn" data-id="${esc(m.id)}" ${i<L.length-1?'':'disabled'} aria-label="Move down">↓</button><button data-a="sw" data-id="${esc(m.id)}">Switch group</button><button data-a="rm" data-id="${esc(m.id)}">Remove</button>`:''}</li>`).join(''):'<li class="muted">No one yet. Add the first person above.</li>';
+  const opts=L.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
+  const cur=$('lvMem').value;$('lvMem').innerHTML=opts;if(cur)$('lvMem').value=cur;
+}
+$('fMem').addEventListener('submit',async e=>{
+  e.preventDefault();if(!db)return;
+  const name=$('memName').value.trim();if(!name)return;
+  const order=members.reduce((a,m)=>Math.max(a,m.order??0),0)+1;
+  try{await db.collection('members').add({name,group:$('memGroup').value,order,active:true});$('memName').value='';}catch(err){status('Could not add: '+(err?.message||''));}
+});
+$('memList').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-a]');if(!b||!db)return;
+  const L=sorted(),i=L.findIndex(m=>m.id===b.dataset.id),m=L[i];if(!m)return;
+  const ref=id=>db.doc('members/'+id);
+  try{
+    if(b.dataset.a==='rm'){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Confirm remove';return;}await ref(m.id).update({active:false});}
+    if(b.dataset.a==='sw')await ref(m.id).update({group:m.group==='general'?'shift':'general'});
+    if(b.dataset.a==='up'||b.dataset.a==='dn'){const o=L[b.dataset.a==='up'?i-1:i+1];const a=m.order??i,c=o.order??(b.dataset.a==='up'?i-1:i+1);await ref(m.id).update({order:c===a?a+(b.dataset.a==='up'?-1:1):c});await ref(o.id).update({order:a});}
+  }catch(err){status('Could not change: '+(err?.message||''));}
+});
+
+/* ---------- leaves & holidays ---------- */
+function fmt(s){return new Date(s+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});}
+function renderLeaves(){
+  const byId=Object.fromEntries(members.map(m=>[m.id,m.name]));
+  const L=[...leaves].sort((a,b)=>(b.from||'').localeCompare(a.from||''));
+  $('lvList').innerHTML=L.length?L.map(l=>`<li><span class="nm">${esc(byId[l.member]||'Removed person')}</span><span class="tag k-${l.type==='C'?'C':'L'}">${l.type==='C'?'COFF':'Leave'}</span><span>${esc(fmt(l.from))}${l.to!==l.from?' – '+esc(fmt(l.to)):''}</span>${canWrite?`<button data-id="${esc(l.id)}">Delete</button>`:''}</li>`).join(''):'<li class="muted">No leaves recorded.</li>';
+  const H=[...holidays].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  $('hList').innerHTML=H.length?H.map(h=>`<li><span class="nm">${esc(h.name||'Holiday')}</span><span>${esc(fmt(h.date))}</span>${canWrite?`<button data-id="${esc(h.id)}">Delete</button>`:''}</li>`).join(''):'<li class="muted">No bank holidays recorded.</li>';
+}
+$('fLeave').addEventListener('submit',async e=>{
+  e.preventDefault();if(!db)return;
+  let f=$('lvFrom').value,t=$('lvTo').value;if(!f||!t||!$('lvMem').value)return;if(t<f)[f,t]=[t,f];
+  try{await db.collection('leaves').add({member:$('lvMem').value,from:f,to:t,type:$('lvType').value});$('lvFrom').value=$('lvTo').value='';}catch(err){status('Could not add: '+(err?.message||''));}
+});
+$('lvFrom').addEventListener('change',()=>{if(!$('lvTo').value)$('lvTo').value=$('lvFrom').value;});
+$('lvList').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b&&db)db.doc('leaves/'+b.dataset.id).delete().catch(()=>status('Could not delete.'));});
+$('fHol').addEventListener('submit',async e=>{
+  e.preventDefault();if(!db)return;const d=$('hDate').value;if(!d)return;
+  try{await db.doc('holidays/'+d).set({date:d,name:$('hName').value.trim()||'Bank holiday'});$('hDate').value=$('hName').value='';}catch(err){status('Could not add: '+(err?.message||''));}
+});
+$('hList').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b&&db)db.doc('holidays/'+b.dataset.id).delete().catch(()=>status('Could not delete.'));});
+
+/* ---------- rules ---------- */
+function renderRules(){
+  $('rWo').value=rules.wo;$('rMin').value=rules.minB;$('rMax').value=rules.maxB;$('rN').value=rules.nights;$('rM').value=rules.morning;$('rS').value=rules.second;$('rSat').value=rules.sat;
+}
+$('fRules').addEventListener('submit',async e=>{
+  e.preventDefault();if(!db)return;
+  const r={wo:+$('rWo').value,minB:+$('rMin').value,maxB:+$('rMax').value,nights:+$('rN').value,morning:+$('rM').value,second:+$('rS').value,sat:$('rSat').value};
+  if(r.minB>r.maxB){$('rMsg').textContent='Shortest block cannot be longer than the longest.';return;}
+  try{await db.doc('config/rules').set(r);$('rMsg').textContent='Saved';}catch(err){$('rMsg').textContent='Could not save.';}
+});
+
+/* ---------- views & month nav ---------- */
+function route(){
+  const v=['roster','team','leaves','rules'].includes(location.hash.slice(1))?location.hash.slice(1):'roster';
+  document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+}
+addEventListener('hashchange',route);
+function setMonth(y,m){
+  Y=y;Mo=m;$('mLabel').textContent=new Date(y,m-1,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+  const [py,pm]=prevYM(y,m);
+  try{const ly=localStorage;ly.setItem('roster-month',mkey(y,m));}catch{}
+  monthDoc=null;prevDoc=null;local=null;monthLoaded=false;
+  if(unsubMonth)unsubMonth();if(unsubPrev)unsubPrev();
+  if(db){
+    unsubMonth=db.doc('months/'+mkey(y,m)).onSnapshot(s=>{
+      monthDoc=s.exists?s.data():null;
+      if(!s.metadata.hasPendingWrites&&!saving&&!timer)local=freshLocal();
+      else if(!local)local=freshLocal();
+      monthLoaded=true;renderRoster();
+    },()=>status('Could not load this month.'));
+    unsubPrev=db.doc('months/'+mkey(py,pm)).onSnapshot(s=>{prevDoc=s.exists?s.data():null;renderRoster();},()=>{});
+  }
+  renderRoster();
+}
+$('prevM').onclick=()=>{const [y,m]=prevYM(Y,Mo);setMonth(y,m);};
+$('nextM').onclick=()=>{const [y,m]=nextYM(Y,Mo);setMonth(y,m);};
+
+try{const s=localStorage.getItem('roster-month');if(s&&/^\d{4}-\d\d$/.test(s)){Y=+s.slice(0,4);Mo=+s.slice(5);}}catch{}
+renderLegend();route();setMonth(Y,Mo);
+
+/* ---------- desktop app ---------- */
+function drawIcon(){
+  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+  x.fillStyle='#ffe14d';x.beginPath();x.roundRect(8,8,240,240,48);x.fill();
+  x.fillStyle='#b4a7d6';x.beginPath();x.roundRect(40,44,176,40,10);x.fill();
+  const f=['#c6e0b4','#ddebf7','#d9d9d9','#ff1f1f','#c6e0b4','#ddebf7','#ff1f1f','#d9d9d9','#c6e0b4'];
+  f.forEach((col,i)=>{x.fillStyle=col;x.beginPath();x.roundRect(40+(i%3)*60,96+Math.floor(i/3)*42,56,36,6);x.fill();});
+  return c.toDataURL('image/png');
+}
+(async()=>{
+  let dk=null;try{dk=await window.claude?.use?.('desktop');}catch{}
+  if(!dk)return;
+  if(dk.app?.dock){dk.app.dock.setIcon(drawIcon()).catch(()=>{});return;}
+  const b=$('appBtn');
+  const offer=st=>{
+    if(st==='opened'||st==='cancelled')return;
+    const open=st==='installed'&&dk.install.open;
+    if(open||st==='available'){b.hidden=false;b.textContent=open?'Open app':'Install as app';b.onclick=()=>dk.install[open?'open':'request']().then(offer,()=>{});}
+    else b.hidden=true;
+  };
+  try{offer(await dk.install.state());}catch{}
+})();
+
+/* ---------- connect ---------- */
+const slow=setTimeout(()=>status('Saved data is taking a while to load…'),10000);
+(async()=>{
+  db=await window.claude?.use?.('db')??null;
+  if(!db){clearTimeout(slow);status('Open this page signed in to Claude to keep the team, leaves and rosters.');return;}
+  db.collection('members').onSnapshot(s=>{clearTimeout(slow);members=s.docs.map(d=>({id:d.id,...d.data()}));status('Up to date');renderTeam();renderLeaves();renderRoster();},e=>status('Could not load the team.'));
+  db.collection('leaves').onSnapshot(s=>{leaves=s.docs.map(d=>({id:d.id,...d.data()}));renderLeaves();renderRoster();},()=>{});
+  db.collection('holidays').onSnapshot(s=>{holidays=s.docs.map(d=>({id:d.id,...d.data()}));renderLeaves();renderRoster();},()=>{});
+  db.doc('config/rules').onSnapshot(s=>{rules={...DEF_RULES,...(s.exists?s.data():{})};renderRules();renderRoster();},()=>{});
+  setMonth(Y,Mo);
+})();
+renderRules();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#fMem input,#fMem select,#fLeave input,#fLeave select,#fHol input').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
